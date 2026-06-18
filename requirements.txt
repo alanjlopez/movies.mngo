@@ -12,3 +12,6 @@ neo4j>=5.19
 
 # UI
 streamlit>=1.34
+
+# Testing
+pytest>=8.0

@@ -127,6 +127,18 @@ python -m src.promote_matches
 streamlit run app/streamlit_app.py
 ```
 
+## Tests
+
+```bash
+pytest
+```
+
+The suite runs fully offline (mock LLM, dry-run Neo4J) against a temp working
+directory — no API keys or database required. It covers schema validation, JSON
+extraction robustness, the extraction trust boundary (valid → `pending`, invalid
+→ `errors`, never auto-loaded), the approval gate, Neo4J statement/constraint
+generation, the review queue, feedback handling, and candidate generation.
+
 ## Roadmap
 
 - **Phase 1 (this repo):** schemas, extraction, graph load, candidate
