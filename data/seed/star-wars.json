@@ -1,0 +1,41 @@
+{
+  "title": "Star Wars",
+  "year": 1977,
+  "directors": ["George Lucas"],
+  "genres": ["science fiction", "adventure"],
+  "logline": "A farm boy reluctantly answers a call to adventure and becomes a hero of the Rebellion.",
+  "synopsis": "Luke Skywalker, restless on a remote farm, is pulled into a galactic conflict. Initially hesitant, he grows through trials, trusts the Force, and accepts the call to become a hero.",
+  "characters": [
+    {
+      "name": "Luke Skywalker",
+      "role": "protagonist",
+      "description": "A farm boy who reluctantly becomes a hero of the Rebellion.",
+      "traits": ["idealistic", "impatient", "brave"],
+      "arc": "From a reluctant farm boy to a hero who accepts his calling through trials.",
+      "arc_pattern": "reluctant hero",
+      "themes": ["destiny", "coming of age"]
+    }
+  ],
+  "themes": [
+    {"name": "destiny", "description": "A larger purpose calling the protagonist."},
+    {"name": "good vs evil", "description": "A clear moral conflict across the galaxy."},
+    {"name": "coming of age", "description": "Growing from youth into responsibility."}
+  ],
+  "tropes": [{"name": "the call to adventure", "description": "An ordinary life interrupted by a summons to act."}],
+  "motifs": [
+    {"name": "twin suns", "description": "Yearning for a life beyond the horizon."},
+    {"name": "lightsaber", "description": "Inherited weapon tied to identity and legacy."}
+  ],
+  "patterns": [
+    {
+      "name": "reluctant hero",
+      "description": "An ordinary character resists a call to action before accepting a heroic role.",
+      "pattern_type": "character_arc"
+    },
+    {
+      "name": "growth through challenge",
+      "description": "A character matures by facing and overcoming escalating obstacles.",
+      "pattern_type": "narrative"
+    }
+  ]
+}

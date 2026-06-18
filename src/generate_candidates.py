@@ -21,7 +21,15 @@ from . import review_queue
 from .config import Settings, get_settings
 from .embeddings import cosine_similarity, get_embedder
 from .llm_client import complete_json, get_llm_client
-from .schemas import CandidateMatch, MatchType, MovieProfile, NodeRef
+from .schemas import (
+    CandidateMatch,
+    CharacterProfile,
+    MatchType,
+    MovieProfile,
+    NodeRef,
+    character_id,
+    slugify,
+)
 
 _SYSTEM = "You propose movie connections as strict JSON. Output JSON only."
 
@@ -48,6 +56,11 @@ def _movie_ref(p: MovieProfile) -> NodeRef:
     return NodeRef(label="Movie", id=p.id, name=p.title or p.name)
 
 
+def _character_ref(profile: MovieProfile, character: CharacterProfile) -> NodeRef:
+    title = profile.title or profile.name
+    return NodeRef(label="Character", id=character_id(title, character.name), name=character.name)
+
+
 def heuristic_candidates(a: MovieProfile, b: MovieProfile) -> list[CandidateMatch]:
     """Propose connections from shared named elements between two movies."""
     out: list[CandidateMatch] = []
@@ -65,7 +78,41 @@ def heuristic_candidates(a: MovieProfile, b: MovieProfile) -> list[CandidateMatc
             target_ref=_movie_ref(b),
             relationship=rel,
             rationale=f"Both share {attr}: {', '.join(shared)}.",
+            evidence=shared,
             confidence=round(confidence, 2),
+        ))
+    return out
+
+
+def character_arc_candidates(profiles: list[MovieProfile]) -> list[CandidateMatch]:
+    """Propose PARALLEL_ARC links between characters that share an arc pattern.
+
+    This is what surfaces cross-movie character connections like Neo <-> Truman:
+    both characters carry the same ``arc_pattern``, so they are candidates for a
+    reviewer-approved ``(Character)-[:PARALLEL_ARC]->(Character)`` edge.
+    """
+    # Collect (profile, character) for every character that names an arc pattern.
+    arced = [
+        (profile, character)
+        for profile in profiles
+        for character in profile.characters
+        if character.arc_pattern
+    ]
+    out: list[CandidateMatch] = []
+    for (pa, ca), (pb, cb) in combinations(arced, 2):
+        if pa.id == pb.id:
+            continue  # same movie; we want cross-movie parallels
+        if slugify(ca.arc_pattern) != slugify(cb.arc_pattern):
+            continue
+        out.append(CandidateMatch(
+            match_type=MatchType.CHARACTER_CHARACTER,
+            source_ref=_character_ref(pa, ca),
+            target_ref=_character_ref(pb, cb),
+            relationship="PARALLEL_ARC",
+            rationale=f"Both {ca.name} and {cb.name} follow the pattern "
+                      f"'{ca.arc_pattern}'.",
+            evidence=[ca.arc_pattern],
+            confidence=0.6,
         ))
     return out
 
@@ -110,6 +157,7 @@ def vector_candidates(profiles: list[MovieProfile], settings: Settings) -> list[
             target_ref=_movie_ref(b),
             relationship="SIMILAR_TO",
             rationale=f"Embedding similarity {score:.2f} (>= {threshold}) via {embedder.name}.",
+            evidence=[f"cosine={score:.2f}"],
             confidence=round(min(score, 1.0), 2),
         ))
     return out
@@ -151,7 +199,13 @@ def generate_candidates(settings: Settings | None = None, use_llm: bool | None =
             pair = heuristic_candidates(a, b)
         candidates.extend(pair)
 
+    # Character-level parallels (shared arc patterns across movies) are always
+    # generated — they're core to the v1.0 connection queries.
+    character = character_arc_candidates(profiles)
+    candidates.extend(character)
+
     strategy = "LLM" if use_llm else "heuristic"
+    strategy += f"+character ({len(character)})"
     if include_vector:
         vector = vector_candidates(profiles, settings)
         candidates.extend(vector)

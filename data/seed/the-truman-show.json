@@ -1,0 +1,36 @@
+{
+  "title": "The Truman Show",
+  "year": 1998,
+  "directors": ["Peter Weir"],
+  "genres": ["drama", "science fiction"],
+  "logline": "A man discovers his entire life is a televised set and chooses to leave it.",
+  "synopsis": "Truman Burbank has unknowingly lived his whole life inside a constructed television set. As cracks appear in the illusion, he confronts the painful truth that his world is fabricated and walks out to claim a real life.",
+  "characters": [
+    {
+      "name": "Truman Burbank",
+      "role": "protagonist",
+      "description": "An insurance salesman whose entire world is a staged television production.",
+      "traits": ["curious", "trusting", "brave"],
+      "arc": "From a contented man inside a fabricated world to one who rejects the illusion and walks free.",
+      "arc_pattern": "identity awakening through painful truth",
+      "themes": ["reality vs illusion", "freedom"]
+    }
+  ],
+  "themes": [
+    {"name": "reality vs illusion", "description": "A staged world presented as real."},
+    {"name": "surveillance", "description": "A life observed and broadcast without consent."},
+    {"name": "freedom", "description": "The choice to leave a comfortable cage."}
+  ],
+  "tropes": [{"name": "secret world", "description": "The protagonist's reality is secretly artificial."}],
+  "motifs": [
+    {"name": "the dome horizon", "description": "The edge of the constructed set."},
+    {"name": "stage lights", "description": "Artificial sun revealing the fabrication."}
+  ],
+  "patterns": [
+    {
+      "name": "identity awakening through painful truth",
+      "description": "A character discovers their world is constructed, rejects the false reality, and gains selfhood through painful truth.",
+      "pattern_type": "character_arc"
+    }
+  ]
+}

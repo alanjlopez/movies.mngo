@@ -75,6 +75,60 @@ class GraphQuery:
             )
             return [r["name"] for r in rows]
 
+    def _pattern_descriptions(self) -> dict[str, str]:
+        """Map pattern name -> description, gathered from extracted profiles."""
+        descriptions: dict[str, str] = {}
+        for movie in _iter_extracted(self.settings):
+            for pattern in movie.patterns:
+                if pattern.description:
+                    descriptions.setdefault(pattern.name, pattern.description)
+        return descriptions
+
+    def find_character(self, name: str):
+        """Offline: return (movie_title, CharacterProfile) for a character name."""
+        for movie in _iter_extracted(self.settings):
+            for character in movie.characters:
+                if character.name.lower() == name.lower():
+                    return movie.title, character
+        return None
+
+    def what_connects(self, name_a: str, name_b: str) -> dict[str, Any]:
+        """Find the shared narrative pattern(s) connecting two characters.
+
+        Returns the shared patterns (with descriptions) and a human-readable
+        explanation sentence — the answer to "what connects A and B?".
+        """
+        if self.offline:
+            found_a, found_b = self.find_character(name_a), self.find_character(name_b)
+            shared: list[dict[str, str]] = []
+            if found_a and found_b:
+                (_, char_a), (_, char_b) = found_a, found_b
+                descriptions = self._pattern_descriptions()
+                if char_a.arc_pattern and char_b.arc_pattern and \
+                        char_a.arc_pattern.lower() == char_b.arc_pattern.lower():
+                    name = char_a.arc_pattern
+                    shared.append({"name": name, "description": descriptions.get(name, "")})
+        else:
+            with self._driver.session() as s:
+                rows = s.run(
+                    "MATCH (a {name:$a})-[:HAS_ARC]->(p:Pattern)<-[:HAS_ARC]-(b {name:$b}) "
+                    "RETURN p.name AS name, p.description AS description",
+                    a=name_a, b=name_b,
+                )
+                shared = [{"name": r["name"], "description": r["description"] or ""} for r in rows]
+
+        explanation = self._explain(name_a, name_b, shared)
+        return {"a": name_a, "b": name_b, "shared_patterns": shared, "explanation": explanation}
+
+    @staticmethod
+    def _explain(name_a: str, name_b: str, shared: list[dict[str, str]]) -> str:
+        if not shared:
+            return f"No shared narrative pattern found between {name_a} and {name_b}."
+        top = shared[0]
+        desc = f" {top['description']}" if top["description"] else ""
+        return (f"{name_a} and {name_b} both follow the pattern "
+                f"'{top['name']}'.{desc}")
+
     def graph_stats(self) -> dict[str, int]:
         if self.offline:
             movies = list(_iter_extracted(self.settings))

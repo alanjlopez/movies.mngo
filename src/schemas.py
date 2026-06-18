@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,6 +26,15 @@ def slugify(value: str) -> str:
     value = value.strip().lower()
     value = re.sub(r"[^a-z0-9]+", "-", value)
     return value.strip("-") or "unknown"
+
+
+def character_id(movie_title: str, name: str) -> str:
+    """Stable id shared by a Character's NodeRef and its Neo4J node.
+
+    Keyed on (movie, name) so cross-movie characters never collide and so
+    approved Character<->Character edges MATCH the existing node by id.
+    """
+    return slugify(f"{movie_title}-{name}")
 
 
 def _utcnow() -> datetime:
@@ -86,12 +96,27 @@ class MatchStatus(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
     CORRECTED = "corrected"
+    NEEDS_REVISION = "needs_revision"
 
 
 class FeedbackDecision(str, Enum):
     APPROVE = "approve"
     REJECT = "reject"
-    CORRECT = "correct"
+    CORRECT = "correct"  # legacy generic correction
+    PARTLY_ACCURATE = "partly_accurate"
+    TOO_BROAD = "too_broad"
+    TOO_SPECIFIC = "too_specific"
+    WRONG_LABEL = "wrong_label"
+    BETTER_EXPLANATION = "better_explanation"
+
+
+class PatternRelation(str, Enum):
+    """How two narrative patterns relate. Doubles as the Neo4J edge type."""
+
+    BROADER_THAN = "BROADER_THAN"
+    VARIATION_OF = "VARIATION_OF"
+    INVERTS = "INVERTS"
+    SUBVERTS = "SUBVERTS"
 
 
 # ---------------------------------------------------------------------------
@@ -219,7 +244,11 @@ class CandidateMatch(_Base):
     source_ref: NodeRef
     target_ref: NodeRef
     relationship: str = Field(description="Proposed Neo4J relationship type, e.g. 'SIMILAR_TO'.")
-    rationale: str = ""
+    rationale: str = Field(default="", description="Human-readable explanation of the match.")
+    evidence: list[str] = Field(
+        default_factory=list,
+        description="Concrete shared elements supporting the match (e.g. shared pattern names).",
+    )
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     status: MatchStatus = MatchStatus.PENDING
     created_at: datetime = Field(default_factory=_utcnow)
@@ -234,13 +263,21 @@ class CandidateMatch(_Base):
 class UserFeedback(_Base):
     """A reviewer's decision on a single candidate match.
 
-    Rejected and corrected feedback is retained as learning data.
+    Every feedback gets a unique ``id`` so repeated reviews of the same
+    candidate are all retained (append-only) rather than overwriting. Rejected
+    and corrected feedback is kept as learning data / negative examples.
     """
 
+    id: str = Field(default_factory=lambda: uuid4().hex)
     candidate_id: str
     decision: FeedbackDecision
     corrected_relationship: Optional[str] = None
     corrected_target: Optional[NodeRef] = None
+    explanation: str = Field(default="", description="Reviewer's improved explanation, if any.")
+    suggested_pattern: Optional[str] = Field(
+        default=None, description="Strongest shared / corrected Pattern name suggested by the reviewer.")
+    suggested_label: Optional[str] = Field(
+        default=None, description="e.g. 'parallel', 'inversion', 'subversion'.")
     notes: str = ""
     reviewer: str = "anonymous"
     created_at: datetime = Field(default_factory=_utcnow)

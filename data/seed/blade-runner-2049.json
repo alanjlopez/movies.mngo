@@ -1,0 +1,41 @@
+{
+  "title": "Blade Runner 2049",
+  "year": 2017,
+  "directors": ["Denis Villeneuve"],
+  "genres": ["science fiction", "noir"],
+  "logline": "A replicant detective uncovers a painful truth about his own identity.",
+  "synopsis": "K, a replicant blade runner, follows a case that makes him believe he may be uniquely born rather than manufactured. Confronting the painful truth that he is not the special one, he chooses a selfless, self-defining act.",
+  "characters": [
+    {
+      "name": "K",
+      "role": "protagonist",
+      "description": "A replicant blade runner who questions whether his memories and identity are real.",
+      "traits": ["dutiful", "yearning", "resolute"],
+      "arc": "From an obedient replicant to one who confronts a painful truth and defines himself by his choices.",
+      "arc_pattern": "identity awakening through painful truth",
+      "themes": ["identity", "memory"]
+    }
+  ],
+  "themes": [
+    {"name": "identity", "description": "What makes a self real."},
+    {"name": "memory", "description": "Implanted memories and their meaning."},
+    {"name": "what makes us human", "description": "The line between manufactured and born."}
+  ],
+  "tropes": [{"name": "artificial person", "description": "A constructed being seeking personhood."}],
+  "motifs": [
+    {"name": "rain and snow", "description": "Cold environments reflecting isolation."},
+    {"name": "the wooden horse", "description": "A memory token at the center of K's identity."}
+  ],
+  "patterns": [
+    {
+      "name": "identity awakening through painful truth",
+      "description": "A character discovers their world is constructed, rejects the false reality, and gains selfhood through painful truth.",
+      "pattern_type": "character_arc"
+    },
+    {
+      "name": "grief through memory",
+      "description": "A character processes loss by confronting and reinterpreting memories.",
+      "pattern_type": "thematic"
+    }
+  ]
+}

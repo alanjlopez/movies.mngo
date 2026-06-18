@@ -7,11 +7,12 @@ edge into the graph (or prints dry-run Cypher when Neo4J is not configured).
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .config import Settings, get_settings
-from .load_to_neo4j import Neo4jLoader
+from .load_to_neo4j import Neo4jLoader, _safe_ident
 from .schemas import CandidateMatch
 
 
@@ -27,17 +28,29 @@ def _approved_candidates(settings: Settings) -> list[CandidateMatch]:
 
 
 def build_promotion(candidate: CandidateMatch) -> tuple[str, dict[str, Any]]:
-    """Cypher to MERGE the reviewer-approved relationship between two nodes."""
+    """Cypher to MERGE the reviewer-approved relationship between two nodes.
+
+    Labels and the relationship type come from the candidate, so they are
+    validated as plain identifiers before being interpolated. The resulting
+    edge carries provenance: ``source="ai+user"`` (proposed by AI, approved by
+    a human), the explanation, confidence, and a creation timestamp.
+    """
     src, tgt = candidate.source_ref, candidate.target_ref
+    a_label = _safe_ident(src.label)
+    b_label = _safe_ident(tgt.label)
+    rel = _safe_ident(candidate.relationship)
     cypher = (
-        f"MERGE (a:{src.label} {{id: $aid}}) "
-        f"MERGE (b:{tgt.label} {{id: $bid}}) "
-        f"MERGE (a)-[r:{candidate.relationship}]->(b) "
-        f"SET r.confidence = $confidence, r.source = 'reviewed', r.rationale = $rationale"
+        f"MERGE (a:{a_label} {{id: $aid}}) "
+        f"MERGE (b:{b_label} {{id: $bid}}) "
+        f"MERGE (a)-[r:{rel}]->(b) "
+        f"SET r.confidence = $confidence, r.source = 'ai+user', "
+        f"r.explanation = $explanation, r.created_at = $created_at"
     )
     params = {
         "aid": src.id, "bid": tgt.id,
-        "confidence": candidate.confidence, "rationale": candidate.rationale,
+        "confidence": candidate.confidence,
+        "explanation": candidate.rationale,
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     return cypher, params
 

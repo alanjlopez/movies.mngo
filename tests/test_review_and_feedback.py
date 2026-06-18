@@ -51,7 +51,7 @@ def test_apply_feedback_approve(settings):
     apply_feedback(UserFeedback(candidate_id=c.id, decision=FeedbackDecision.APPROVE), settings)
 
     assert review_queue.get(c.id, settings).status == MatchStatus.APPROVED
-    assert (settings.approved_dir / f"{c.id}.json").exists()
+    assert list(settings.approved_dir.glob("*.json"))  # keyed by feedback id
     assert settings.feedback_log_path.read_text(encoding="utf-8").strip()
 
 
@@ -61,8 +61,8 @@ def test_apply_feedback_reject_goes_to_learning_data(settings):
     apply_feedback(UserFeedback(candidate_id=c.id, decision=FeedbackDecision.REJECT), settings)
 
     assert review_queue.get(c.id, settings).status == MatchStatus.REJECTED
-    assert (settings.feedback_dir / f"{c.id}.json").exists()
-    assert not (settings.approved_dir / f"{c.id}.json").exists()
+    assert list(settings.feedback_dir.glob("*.json"))
+    assert not list(settings.approved_dir.glob("*.json"))
 
 
 def test_apply_feedback_correct_overrides_relationship(settings):
@@ -74,6 +74,28 @@ def test_apply_feedback_correct_overrides_relationship(settings):
         settings,
     )
     assert review_queue.get(c.id, settings).status == MatchStatus.CORRECTED
+
+
+def test_feedback_is_append_only(settings):
+    # Two reviews of the same candidate must both be retained (unique ids).
+    c = _candidate()
+    review_queue.add_candidates([c], settings)
+    apply_feedback(UserFeedback(candidate_id=c.id, decision=FeedbackDecision.TOO_BROAD), settings)
+    apply_feedback(UserFeedback(candidate_id=c.id, decision=FeedbackDecision.REJECT), settings)
+
+    assert len(list(settings.feedback_dir.glob("*.json"))) == 2
+    assert len(settings.feedback_log_path.read_text(encoding="utf-8").strip().splitlines()) == 2
+
+
+def test_partly_accurate_sets_needs_revision(settings):
+    c = _candidate()
+    review_queue.add_candidates([c], settings)
+    apply_feedback(
+        UserFeedback(candidate_id=c.id, decision=FeedbackDecision.PARTLY_ACCURATE,
+                     suggested_pattern="identity awakening"),
+        settings,
+    )
+    assert review_queue.get(c.id, settings).status == MatchStatus.NEEDS_REVISION
 
 
 # -- candidate generation -----------------------------------------------

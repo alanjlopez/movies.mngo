@@ -1,0 +1,36 @@
+{
+  "title": "Spider-Man: Into the Spider-Verse",
+  "year": 2018,
+  "directors": ["Bob Persichetti", "Peter Ramsey", "Rodney Rothman"],
+  "genres": ["animation", "action", "superhero"],
+  "logline": "A teenager becomes Spider-Man by learning to define himself rather than imitate others.",
+  "synopsis": "Miles Morales gains spider powers and meets other Spider-People. He becomes a hero only when he stops trying to copy the inherited role and authors his own version of who Spider-Man can be.",
+  "characters": [
+    {
+      "name": "Miles Morales",
+      "role": "protagonist",
+      "description": "A Brooklyn teenager who becomes Spider-Man on his own terms.",
+      "traits": ["creative", "uncertain", "loyal"],
+      "arc": "From imitating an inherited role to authoring his own identity as Spider-Man.",
+      "arc_pattern": "self-authorship through rejecting inherited identity",
+      "themes": ["identity", "belonging"]
+    }
+  ],
+  "themes": [
+    {"name": "identity", "description": "Becoming oneself rather than a copy."},
+    {"name": "belonging", "description": "Finding one's place among others."},
+    {"name": "legacy", "description": "Inheriting and reshaping a role."}
+  ],
+  "tropes": [{"name": "coming of age", "description": "A young protagonist matures into responsibility."}],
+  "motifs": [
+    {"name": "leap of faith", "description": "Falling that becomes rising — trusting oneself."},
+    {"name": "glitching", "description": "Worlds and identities that don't quite fit."}
+  ],
+  "patterns": [
+    {
+      "name": "self-authorship through rejecting inherited identity",
+      "description": "A character defines themselves by refusing the identity handed to them by family, legacy, or expectation.",
+      "pattern_type": "character_arc"
+    }
+  ]
+}

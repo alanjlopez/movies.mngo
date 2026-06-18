@@ -26,7 +26,16 @@ from src.llm_client import get_llm_client  # noqa: E402
 from src.load_to_neo4j import Neo4jClient  # noqa: E402
 from src.promote_matches import promote_matches  # noqa: E402
 from src.query_graph import GraphQuery  # noqa: E402
-from src.schemas import FeedbackDecision, MovieProfile, UserFeedback  # noqa: E402
+from src.question_generator import feedback_from_answers, generate_questions  # noqa: E402
+from src.schemas import FeedbackDecision, MovieProfile  # noqa: E402
+from src.seed_graph import seed_graph  # noqa: E402
+
+# The seven reviewer decisions surfaced in the review UI.
+_DECISIONS = [
+    FeedbackDecision.APPROVE, FeedbackDecision.REJECT, FeedbackDecision.PARTLY_ACCURATE,
+    FeedbackDecision.TOO_BROAD, FeedbackDecision.TOO_SPECIFIC, FeedbackDecision.WRONG_LABEL,
+    FeedbackDecision.BETTER_EXPLANATION,
+]
 
 st.set_page_config(page_title="AI Movie Wiki", page_icon="🎬", layout="wide")
 settings = get_settings()
@@ -103,30 +112,38 @@ def tab_review() -> None:
 
     pending = review_queue.list_pending(settings)
     if not pending:
-        st.info("No pending candidates. Extract ≥2 movies, then generate candidates.")
+        st.info("No pending candidates. Seed or extract ≥2 movies, then generate candidates.")
         return
 
     for cand in pending:
         with st.container(border=True):
+            # Source / target / predicted relationship / explanation / confidence / evidence
             st.markdown(
-                f"**{cand.source_ref.name}** — `{cand.relationship}` → "
-                f"**{cand.target_ref.name}**  ·  confidence {cand.confidence:.2f}"
+                f"**{cand.source_ref.name}** ({cand.source_ref.label}) — "
+                f"`{cand.relationship}` → **{cand.target_ref.name}** ({cand.target_ref.label})  ·  "
+                f"confidence {cand.confidence:.2f}"
             )
-            st.caption(cand.rationale)
-            c1, c2, c3 = st.columns(3)
-            if c1.button("✅ Approve", key=f"a-{cand.id}"):
-                apply_feedback(UserFeedback(candidate_id=cand.id, decision=FeedbackDecision.APPROVE,
-                                            reviewer="streamlit"), settings)
-                st.rerun()
-            if c2.button("❌ Reject", key=f"r-{cand.id}"):
-                apply_feedback(UserFeedback(candidate_id=cand.id, decision=FeedbackDecision.REJECT,
-                                            reviewer="streamlit"), settings)
-                st.rerun()
-            new_rel = c3.text_input("Corrected relationship", key=f"c-{cand.id}", placeholder=cand.relationship)
-            if c3.button("✏️ Correct", key=f"cb-{cand.id}") and new_rel:
-                apply_feedback(UserFeedback(candidate_id=cand.id, decision=FeedbackDecision.CORRECT,
-                                            corrected_relationship=new_rel, reviewer="streamlit"), settings)
-                st.rerun()
+            st.caption(f"Explanation: {cand.rationale}")
+            if cand.evidence:
+                st.caption("Evidence: " + ", ".join(cand.evidence))
+
+            with st.form(key=f"form-{cand.id}"):
+                answers: dict[str, str] = {}
+                for q in generate_questions(cand, settings):
+                    if q.kind == "text":
+                        answers[q.id] = st.text_input(q.text, key=f"{cand.id}-{q.id}")
+                    else:
+                        answers[q.id] = st.radio(q.text, q.options, key=f"{cand.id}-{q.id}",
+                                                 horizontal=True) if q.options else ""
+                decision = st.selectbox("Decision", _DECISIONS,
+                                        format_func=lambda d: d.value.replace("_", " "),
+                                        key=f"dec-{cand.id}")
+                if st.form_submit_button("Submit feedback"):
+                    feedback = feedback_from_answers(cand, decision, answers, reviewer="streamlit")
+                    apply_feedback(feedback, settings)
+                    st.success(f"Recorded '{decision.value}' for {cand.source_ref.name} → "
+                               f"{cand.target_ref.name}.")
+                    st.rerun()
 
 
 def tab_promote() -> None:
@@ -140,6 +157,12 @@ def tab_promote() -> None:
 
 def tab_graph() -> None:
     st.header("Graph overview")
+    if st.button("Seed graph (5 movies + patterns)"):
+        with st.spinner("Seeding…"):
+            counts = seed_graph(settings)
+        st.success(f"Seeded {counts['movies']} movies, {counts['patterns']} patterns, "
+                   f"{counts['relations']} pattern relations.")
+        st.rerun()
     with GraphQuery(settings) as q:
         st.caption("Source: " + ("extracted files (offline)" if q.offline else settings.neo4j_uri))
         st.write(q.graph_stats())
@@ -149,9 +172,24 @@ def tab_graph() -> None:
             st.table(movies)
 
 
+def tab_connections() -> None:
+    st.header("What connects two characters?")
+    st.caption("Find the shared narrative pattern linking two characters.")
+    col_a, col_b = st.columns(2)
+    name_a = col_a.text_input("Character A", value="Neo")
+    name_b = col_b.text_input("Character B", value="Truman Burbank")
+    if st.button("Find connection", type="primary") and name_a and name_b:
+        with GraphQuery(settings) as q:
+            result = q.what_connects(name_a, name_b)
+        st.markdown(f"**{result['explanation']}**")
+        if result["shared_patterns"]:
+            st.write(result["shared_patterns"])
+
+
 def main() -> None:
     _sidebar()
-    ingest, review, promote, graph = st.tabs(["Ingest", "Review", "Promote", "Graph"])
+    ingest, review, promote, graph, connections = st.tabs(
+        ["Ingest", "Review", "Promote", "Graph", "Connections"])
     with ingest:
         tab_ingest()
     with review:
@@ -160,6 +198,8 @@ def main() -> None:
         tab_promote()
     with graph:
         tab_graph()
+    with connections:
+        tab_connections()
 
 
 main()

@@ -29,23 +29,48 @@ Relationships:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Optional
 
 from .config import Settings, get_settings
-from .schemas import CharacterProfile, MovieProfile
+from .schemas import (
+    CharacterProfile,
+    MovieProfile,
+    Pattern,
+    PatternRelation,
+    UserFeedback,
+    character_id,
+)
 
 Statement = tuple[str, dict[str, Any]]
+
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _safe_ident(value: str) -> str:
+    """Validate a Cypher label/relationship type before interpolating it.
+
+    Node properties are always parameterized; labels and relationship types
+    cannot be, so anything interpolated into the query must be a plain
+    identifier. This blocks injection from candidate/feedback strings.
+    """
+    if not _IDENT_RE.match(value or ""):
+        raise ValueError(f"Unsafe Cypher identifier: {value!r}")
+    return value
+
 
 # Uniqueness constraints: (constraint name, body after CREATE CONSTRAINT ... IF NOT EXISTS).
 CONSTRAINTS: list[tuple[str, str]] = [
     ("movie_title", "FOR (m:Movie) REQUIRE m.title IS UNIQUE"),
     ("character_name_movie", "FOR (c:Character) REQUIRE (c.name, c.movie) IS UNIQUE"),
+    ("character_id", "FOR (c:Character) REQUIRE c.id IS UNIQUE"),
     ("theme_name", "FOR (t:Theme) REQUIRE t.name IS UNIQUE"),
     ("trope_name", "FOR (t:Trope) REQUIRE t.name IS UNIQUE"),
     ("pattern_name", "FOR (p:Pattern) REQUIRE p.name IS UNIQUE"),
     ("motif_name", "FOR (v:VisualMotif) REQUIRE v.name IS UNIQUE"),
+    ("feedback_id", "FOR (f:Feedback) REQUIRE f.id IS UNIQUE"),
 ]
 
 
@@ -118,9 +143,10 @@ class Neo4jClient:
     def upsert_character(self, character: CharacterProfile, movie_title: str) -> None:
         self.run([(
             "MERGE (c:Character {name: $name, movie: $movie}) "
-            "SET c.role = $role, c.description = $description, c.arc = $arc",
+            "SET c.id = $cid, c.role = $role, c.description = $description, c.arc = $arc",
             {
                 "name": character.name, "movie": movie_title,
+                "cid": character_id(movie_title, character.name),
                 "role": character.role.value, "description": character.description,
                 "arc": character.arc,
             },
@@ -140,6 +166,17 @@ class Neo4jClient:
 
     def merge_motif(self, name: str) -> None:
         self._merge_named("VisualMotif", name)
+
+    def upsert_pattern(self, pattern: Pattern, status: str = "canonical") -> None:
+        """Create/update a Pattern node with its description and type."""
+        self.run([(
+            "MERGE (p:Pattern {name: $name}) "
+            "SET p.description = $description, p.pattern_type = $ptype, p.status = $status",
+            {
+                "name": pattern.name, "description": pattern.description,
+                "ptype": pattern.pattern_type.value, "status": status,
+            },
+        )])
 
     # -- relationships ---------------------------------------------------
     def link_movie_theme(self, movie_title: str, theme_name: str) -> None:
@@ -182,6 +219,33 @@ class Neo4jClient:
             "MATCH (c:Character {name: $cn, movie: $mt}) MATCH (p:Pattern {name: $pn}) "
             "MERGE (c)-[:HAS_ARC]->(p)",
             {"cn": character_name, "mt": movie_title, "pn": pattern_name},
+        )])
+
+    def relate_patterns(self, source_name: str, relation: PatternRelation, target_name: str) -> None:
+        """Create a Pattern->Pattern relationship (BROADER_THAN/VARIATION_OF/...)."""
+        rel = _safe_ident(PatternRelation(relation).value)  # whitelisted by the enum
+        self.run([(
+            f"MATCH (a:Pattern {{name: $a}}) MATCH (b:Pattern {{name: $b}}) "
+            f"MERGE (a)-[:{rel}]->(b)",
+            {"a": source_name, "b": target_name},
+        )])
+
+    # -- feedback (append-only) -----------------------------------------
+    def store_feedback(self, feedback: UserFeedback, candidate) -> None:
+        """Persist a reviewer decision as an append-only :Feedback node."""
+        self.run([(
+            "MERGE (f:Feedback {id: $fid}) "
+            "SET f.candidate_id = $cid, f.decision = $decision, f.explanation = $explanation, "
+            "f.confidence = $confidence, f.reviewer = $reviewer, f.created_at = $created_at, "
+            "f.source_id = $source_id, f.target_id = $target_id",
+            {
+                "fid": feedback.id, "cid": feedback.candidate_id,
+                "decision": feedback.decision.value,
+                "explanation": feedback.explanation or feedback.notes,
+                "confidence": candidate.confidence, "reviewer": feedback.reviewer,
+                "created_at": feedback.created_at.isoformat(),
+                "source_id": candidate.source_ref.id, "target_id": candidate.target_ref.id,
+            },
         )])
 
     # -- orchestration ---------------------------------------------------

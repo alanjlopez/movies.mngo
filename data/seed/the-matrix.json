@@ -1,0 +1,36 @@
+{
+  "title": "The Matrix",
+  "year": 1999,
+  "directors": ["Lana Wachowski", "Lilly Wachowski"],
+  "genres": ["science fiction", "action"],
+  "logline": "A hacker discovers his reality is a simulation and must accept his role as the One.",
+  "synopsis": "Thomas Anderson, who hacks as Neo, learns that the world he knows is a machine-built simulation. Freed by Morpheus, he must reject the comfortable illusion and awaken to a painful truth about himself and the world.",
+  "characters": [
+    {
+      "name": "Neo",
+      "role": "protagonist",
+      "description": "A programmer who discovers the world is a simulation and awakens as the One.",
+      "traits": ["doubtful", "determined"],
+      "arc": "From a man asleep in a false reality to one who accepts a painful truth and his own identity.",
+      "arc_pattern": "identity awakening through painful truth",
+      "themes": ["identity", "reality vs illusion"]
+    }
+  ],
+  "themes": [
+    {"name": "identity", "description": "Discovering who one truly is."},
+    {"name": "reality vs illusion", "description": "The constructed world versus the real one."},
+    {"name": "control", "description": "Systems that pacify and control people."}
+  ],
+  "tropes": [{"name": "the chosen one", "description": "A prophesied individual destined to change the world."}],
+  "motifs": [
+    {"name": "mirrors", "description": "Reflections that mark the boundary of the false reality."},
+    {"name": "falling green code", "description": "The visible substrate of the simulation."}
+  ],
+  "patterns": [
+    {
+      "name": "identity awakening through painful truth",
+      "description": "A character discovers their world is constructed, rejects the false reality, and gains selfhood through painful truth.",
+      "pattern_type": "character_arc"
+    }
+  ]
+}

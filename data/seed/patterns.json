@@ -1,0 +1,46 @@
+{
+  "patterns": [
+    {
+      "name": "growth through challenge",
+      "description": "A character matures by facing and overcoming escalating obstacles.",
+      "pattern_type": "narrative"
+    },
+    {
+      "name": "reluctant hero",
+      "description": "An ordinary character resists a call to action before accepting a heroic role.",
+      "pattern_type": "character_arc"
+    },
+    {
+      "name": "identity awakening",
+      "description": "A character comes to understand who they truly are.",
+      "pattern_type": "thematic"
+    },
+    {
+      "name": "grief through memory",
+      "description": "A character processes loss by confronting and reinterpreting memories.",
+      "pattern_type": "thematic"
+    },
+    {
+      "name": "self-authorship through rejecting inherited identity",
+      "description": "A character defines themselves by refusing the identity handed to them by family, legacy, or expectation.",
+      "pattern_type": "character_arc"
+    },
+    {
+      "name": "love accepted through unavoidable loss",
+      "description": "A character embraces love precisely because loss is certain and cannot be prevented.",
+      "pattern_type": "thematic"
+    },
+    {
+      "name": "identity awakening through painful truth",
+      "description": "A character discovers their world is constructed, rejects the false reality, and gains selfhood through painful truth.",
+      "pattern_type": "character_arc"
+    }
+  ],
+  "relations": [
+    {"source": "identity awakening through painful truth", "relation": "VARIATION_OF", "target": "identity awakening"},
+    {"source": "self-authorship through rejecting inherited identity", "relation": "VARIATION_OF", "target": "identity awakening"},
+    {"source": "growth through challenge", "relation": "BROADER_THAN", "target": "reluctant hero"},
+    {"source": "self-authorship through rejecting inherited identity", "relation": "INVERTS", "target": "reluctant hero"},
+    {"source": "love accepted through unavoidable loss", "relation": "SUBVERTS", "target": "grief through memory"}
+  ]
+}
