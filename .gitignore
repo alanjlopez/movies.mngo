@@ -1,0 +1,28 @@
+# Environment / secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.python-version
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Generated data & logs (keep the directories via .gitkeep, ignore contents)
+data/extracted/*
+data/approved/*
+data/feedback/*
+data/review_queue.jsonl
+logs/*.jsonl
+!data/**/.gitkeep
+!logs/.gitkeep
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

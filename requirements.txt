@@ -1,0 +1,14 @@
+# Core
+pydantic>=2.6
+pydantic-settings>=2.2
+python-dotenv>=1.0
+
+# LLM providers
+anthropic>=0.39          # Anthropic / Claude backend
+openai>=1.30             # LM Studio (OpenAI-compatible local server)
+
+# Graph database
+neo4j>=5.19
+
+# UI
+streamlit>=1.34
