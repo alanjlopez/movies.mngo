@@ -151,7 +151,11 @@ class CharacterProfile(IdentifiedModel):
     role: CharacterRole = CharacterRole.UNKNOWN
     description: str = ""
     traits: list[str] = Field(default_factory=list)
-    arc: str = ""
+    arc: str = Field(default="", description="Free-text description of the character's arc.")
+    arc_pattern: Optional[str] = Field(
+        default=None,
+        description="Name of a narrative Pattern this arc embodies; links Character -[:HAS_ARC]-> Pattern.",
+    )
     themes: list[str] = Field(default_factory=list)
     tropes: list[str] = Field(default_factory=list)
 
@@ -163,9 +167,12 @@ class CharacterProfile(IdentifiedModel):
 class MovieProfile(IdentifiedModel):
     """Structured knowledge extracted for one movie.
 
-    ``name`` (from IdentifiedModel) is the movie title.
+    ``name`` (from IdentifiedModel) mirrors the movie title. ``title`` is the
+    field the LLM populates, so ``name`` is made optional here and synced from
+    ``title`` during post-init.
     """
 
+    name: str = ""  # overrides the required field on IdentifiedModel
     title: Optional[str] = None
     year: Optional[int] = Field(default=None, ge=1888, le=2100)
     directors: list[str] = Field(default_factory=list)

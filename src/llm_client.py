@@ -96,12 +96,23 @@ class MockClient:
         return json.dumps(_mock_movie_profile(title))
 
 
-def _guess_title(note: str) -> str:
-    for line in note.splitlines():
-        line = line.strip()
-        if line.lower().startswith(("title:", "movie:", "film:")):
-            return line.split(":", 1)[1].strip()
-    for line in note.splitlines():
+def _guess_title(prompt: str) -> str:
+    # The note is appended after the prompt's "Notes to analyze" marker; isolate
+    # it so we don't accidentally read the prompt's own scaffolding.
+    marker = "notes to analyze"
+    idx = prompt.lower().rfind(marker)
+    text = prompt[idx + len(marker):] if idx != -1 else prompt
+
+    for line in text.splitlines():
+        s = line.strip()
+        if s.lower().startswith(("title:", "movie:", "film:")):
+            return s.split(":", 1)[1].strip()
+    for line in text.splitlines():  # markdown H1, e.g. "# Inception (2010)"
+        s = line.strip()
+        if s.startswith("#"):
+            title = re.sub(r"\s*\(\d{4}\)\s*$", "", s.lstrip("#").strip())
+            return title or "Untitled"
+    for line in text.splitlines():
         if line.strip():
             return line.strip()[:80]
     return "Untitled"
@@ -119,7 +130,8 @@ def _mock_movie_profile(title: str) -> dict[str, Any]:
                     "LLM provider in .env for genuine extraction.",
         "characters": [
             {"name": "Protagonist", "role": "protagonist",
-             "description": "(mock) Primary character placeholder."}
+             "description": "(mock) Primary character placeholder.",
+             "arc": "(mock) rises then falls.", "arc_pattern": "Rise and Fall"}
         ],
         "themes": [
             {"name": "identity", "description": "(mock) placeholder theme", "salience": 0.6},

@@ -17,6 +17,8 @@ env/
 data/extracted/*
 data/approved/*
 data/feedback/*
+data/pending/extracted/*
+data/pending/errors/*
 data/review_queue.jsonl
 logs/*.jsonl
 !data/**/.gitkeep

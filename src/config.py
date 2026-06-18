@@ -70,6 +70,20 @@ class Settings(BaseSettings):
         return self.data_dir / "feedback"
 
     @property
+    def pending_dir(self) -> Path:
+        return self.data_dir / "pending"
+
+    @property
+    def pending_extracted_dir(self) -> Path:
+        """Validated-but-untrusted extractions awaiting human approval."""
+        return self.pending_dir / "extracted"
+
+    @property
+    def pending_errors_dir(self) -> Path:
+        """Extractions that failed validation (kept for inspection)."""
+        return self.pending_dir / "errors"
+
+    @property
     def prompts_dir(self) -> Path:
         return ROOT_DIR / "prompts"
 
@@ -108,7 +122,8 @@ class Settings(BaseSettings):
         """Create the working directories if they don't exist yet."""
         for path in (
             self.raw_dir, self.extracted_dir, self.approved_dir,
-            self.feedback_dir, self.logs_dir,
+            self.feedback_dir, self.pending_extracted_dir,
+            self.pending_errors_dir, self.logs_dir,
         ):
             path.mkdir(parents=True, exist_ok=True)
 

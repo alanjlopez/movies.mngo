@@ -69,7 +69,7 @@ class GraphQuery:
             return sorted(t.name for t in b.themes if t.id in a_themes)
         with self._driver.session() as s:
             rows = s.run(
-                "MATCH (a:Movie {title:$a})-[:EXPLORES_THEME]->(t:Theme)<-[:EXPLORES_THEME]-(b:Movie {title:$b}) "
+                "MATCH (a:Movie {title:$a})-[:HAS_THEME]->(t:Theme)<-[:HAS_THEME]-(b:Movie {title:$b}) "
                 "RETURN t.name AS name ORDER BY name",
                 a=movie_a, b=movie_b,
             )

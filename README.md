@@ -14,11 +14,15 @@ them.
 ## Pipeline
 
 ```
-   note (text)
-       │  extract_movie     (LLM → MovieProfile JSON)
+  data/raw/*.md
+       │  extract_movie     (LLM → strict JSON → Pydantic validation)
+       ├── valid ──► data/pending/extracted/*.json   (untrusted, awaits review)
+       └── invalid ► data/pending/errors/*.json       (error + raw response)
+       │
+       │  approve_extraction   (human gate)
        ▼
   data/extracted/*.json ──► load_to_neo4j ──► Neo4J graph
-       │
+       │                       (constraints + nodes + relationships)
        │  generate_candidates  (LLM or shared-element heuristic)
        ▼
   review_queue.jsonl  ──►  human review (Streamlit / CLI)
@@ -27,10 +31,30 @@ them.
        └──► data/feedback/   (rejected/corrected → learning data)
 ```
 
+**Trust boundary:** extraction never writes to the trusted store or to Neo4J.
+It validates with Pydantic and stages to `data/pending/extracted/`; invalid
+responses are saved (with the raw LLM output) to `data/pending/errors/` and go
+no further. A human approves pending extractions into `data/extracted/` before
+anything reaches the graph.
+
+### Graph model
+
+| Node | Uniqueness constraint |
+| --- | --- |
+| `Movie` | `title` |
+| `Character` | (`name`, `movie`) |
+| `Theme` / `Trope` / `Pattern` / `VisualMotif` | `name` |
+
+Relationships: `(Movie)-[:HAS_THEME]->(Theme)`, `(Movie)-[:USES_TROPE]->(Trope)`,
+`(Movie)-[:HAS_CHARACTER]->(Character)`, `(Movie)-[:CONTAINS_PATTERN]->(Pattern)`,
+`(Movie)-[:HAS_MOTIF]->(VisualMotif)`, `(Character)-[:HAS_ARC]->(Pattern)`.
+
 ## Project layout
 
 ```
-data/{raw,extracted,approved,feedback}/   # JSON storage by pipeline stage
+data/raw/                                  # input notes (markdown)
+data/pending/{extracted,errors}/           # staged extractions + validation failures
+data/{extracted,approved,feedback}/        # trusted / approved / learning data
 prompts/                                   # LLM prompt templates
 src/                                       # pipeline modules (see below)
 app/streamlit_app.py                       # review UI
@@ -45,9 +69,10 @@ sample_notes/                              # demo input notes
 | `config.py` | Settings + capability detection (`has_llm`, `has_neo4j`) |
 | `schemas.py` | Pydantic models for every entity and prediction |
 | `llm_client.py` | Provider abstraction: Anthropic, LM Studio, mock |
-| `extract_movie.py` | Note → `MovieProfile` |
+| `extract_movie.py` | Note → strict JSON → validate → stage to `pending/` |
+| `approve_extraction.py` | Human gate: promote `pending/extracted` → `data/extracted` |
 | `validate_profile.py` | Validate an extracted JSON file |
-| `load_to_neo4j.py` | Write profiles into the graph (or dry-run Cypher) |
+| `load_to_neo4j.py` | Constraints, node upserts, relationships (or dry-run Cypher) |
 | `query_graph.py` | Read helpers (offline-aware) |
 | `generate_candidates.py` | Propose connections (LLM or heuristic) |
 | `review_queue.py` | JSONL-backed candidate queue |
@@ -76,14 +101,17 @@ When a service isn't configured, the matching step falls back automatically
 ## Demo walkthrough (offline)
 
 ```bash
-# 1. Extract two movies from sample notes
-python -m src.extract_movie sample_notes/inception.txt sample_notes/the_matrix.txt
+# 1. Extract from markdown in data/raw/ (strict JSON, validated, staged to pending)
+python -m src.extract_movie                 # processes every data/raw/*.md
+#   or pass explicit notes:
+#   python -m src.extract_movie sample_notes/inception.txt sample_notes/the_matrix.txt
 
-# 2. Validate the extracted profiles
-python -m src.validate_profile data/extracted/*.json
+# 2. Review what's pending, then approve into the trusted store
+python -m src.approve_extraction            # list pending
+python -m src.approve_extraction all        # approve all (or pass a slug)
 
-# 3. (optional) Load into the graph — prints dry-run Cypher when Neo4J is off
-python -m src.load_to_neo4j
+# 3. Create constraints and load into the graph (dry-run Cypher when Neo4J is off)
+python -m src.load_to_neo4j --setup
 
 # 4. Generate candidate connections (shared themes/motifs/patterns)
 python -m src.generate_candidates

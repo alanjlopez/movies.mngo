@@ -17,16 +17,16 @@ import streamlit as st
 # Make the project importable when launched via `streamlit run app/...`.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src import review_queue  # noqa: E402
+from src import approve_extraction, review_queue  # noqa: E402
 from src.apply_feedback import apply_feedback  # noqa: E402
 from src.config import get_settings  # noqa: E402
-from src.extract_movie import extract_movie, save_profile  # noqa: E402
+from src.extract_movie import stage_extraction  # noqa: E402
 from src.generate_candidates import generate_candidates  # noqa: E402
 from src.llm_client import get_llm_client  # noqa: E402
-from src.load_to_neo4j import Neo4jLoader  # noqa: E402
+from src.load_to_neo4j import Neo4jClient  # noqa: E402
 from src.promote_matches import promote_matches  # noqa: E402
 from src.query_graph import GraphQuery  # noqa: E402
-from src.schemas import FeedbackDecision, UserFeedback  # noqa: E402
+from src.schemas import FeedbackDecision, MovieProfile, UserFeedback  # noqa: E402
 
 st.set_page_config(page_title="AI Movie Wiki", page_icon="🎬", layout="wide")
 settings = get_settings()
@@ -43,7 +43,8 @@ def _sidebar() -> None:
 
 def tab_ingest() -> None:
     st.header("Ingest a movie note")
-    st.caption("Paste notes about a movie; the LLM extracts a structured profile.")
+    st.caption("Extract a structured profile. Extractions are staged to "
+               "`pending/` and are **not** loaded into the graph until approved.")
 
     sample = ""
     sample_dir = settings.data_dir.parent / "sample_notes"
@@ -55,26 +56,38 @@ def tab_ingest() -> None:
     note = st.text_area("Movie note", value=sample, height=240, key="note_input")
     if st.button("Extract", type="primary") and note.strip():
         with st.spinner("Extracting…"):
-            profile = extract_movie(note, source_name="streamlit")
-            save_profile(profile, settings)
-        st.session_state["last_profile"] = profile.model_dump(mode="json")
-        st.success(f"Extracted '{profile.title}'.")
+            result = stage_extraction(note, source="streamlit", settings=settings)
+        if result.ok:
+            st.success(f"Validated and staged '{result.profile.title}' to pending review.")
+        else:
+            st.error("Validation failed — not staged. See pending/errors.")
+            st.code(result.error)
 
-    if "last_profile" in st.session_state:
-        profile = st.session_state["last_profile"]
-        st.subheader(f"Profile: {profile['title']}")
-        cols = st.columns(3)
-        cols[0].metric("Characters", len(profile["characters"]))
-        cols[1].metric("Themes", len(profile["themes"]))
-        cols[2].metric("Scenes", len(profile["scenes"]))
-        with st.expander("Full JSON"):
-            st.json(profile)
-        if st.button("Load into graph"):
-            from src.schemas import MovieProfile
-
-            with Neo4jLoader(settings) as loader:
-                loader.load_profile(MovieProfile.model_validate(profile))
-            st.success("Loaded (or dry-run printed to console).")
+    st.divider()
+    st.subheader("Pending review")
+    pending = approve_extraction.list_pending(settings)
+    if not pending:
+        st.info("No pending extractions.")
+        return
+    for path in pending:
+        profile = MovieProfile.model_validate_json(path.read_text(encoding="utf-8"))
+        with st.container(border=True):
+            st.markdown(f"**{profile.title}** — {len(profile.characters)} characters, "
+                        f"{len(profile.themes)} themes, {len(profile.patterns)} patterns")
+            with st.expander("JSON"):
+                st.json(profile.model_dump(mode="json"))
+            c1, c2 = st.columns(2)
+            if c1.button("✅ Approve", key=f"ap-{path.stem}"):
+                approve_extraction.approve(str(path), settings)
+                st.rerun()
+            if c2.button("✅ Approve & load to graph", key=f"al-{path.stem}"):
+                dest = approve_extraction.approve(str(path), settings)
+                with Neo4jClient(settings) as client:
+                    if not client.dry_run:
+                        client.create_constraints()
+                    client.load_profile(MovieProfile.model_validate_json(dest.read_text()))
+                st.success("Approved and loaded (or dry-run printed to console).")
+                st.rerun()
 
 
 def tab_review() -> None:

@@ -6,7 +6,8 @@ not invent facts. When something is unknown, omit it or use an empty value.
 
 ## Output format
 
-Return **only** a JSON object (no prose, no Markdown fences) with these fields:
+Return **only** a single, strictly-valid JSON object (no prose, no Markdown
+fences, no trailing commas) with these fields. `synopsis` is the short summary.
 
 ```json
 {
@@ -24,6 +25,7 @@ Return **only** a JSON object (no prose, no Markdown fences) with these fields:
       "description": "string",
       "traits": ["string"],
       "arc": "how the character changes",
+      "arc_pattern": "name of a narrative pattern this arc embodies, or null",
       "themes": ["theme name"],
       "tropes": ["trope name"]
     }
