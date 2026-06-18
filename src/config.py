@@ -24,6 +24,14 @@ class LLMProvider(str, Enum):
     MOCK = "mock"
 
 
+class EmbeddingProvider(str, Enum):
+    # Note: Anthropic has no first-party embeddings endpoint (Voyage AI is the
+    # recommended hosted option). We support a local deterministic embedder and
+    # LM Studio's OpenAI-compatible /v1/embeddings.
+    LOCAL = "local"
+    LMSTUDIO = "lmstudio"
+
+
 class Settings(BaseSettings):
     """Environment-driven settings, loaded from ``.env`` when present."""
 
@@ -42,6 +50,14 @@ class Settings(BaseSettings):
     lmstudio_base_url: str = Field(default="http://localhost:1234/v1", alias="LMSTUDIO_BASE_URL")
     lmstudio_model: str = Field(default="local-model", alias="LMSTUDIO_MODEL")
     lmstudio_api_key: str = Field(default="lm-studio", alias="LMSTUDIO_API_KEY")
+
+    # --- Embeddings / vector search ---------------------------------------
+    embedding_provider: EmbeddingProvider = Field(
+        default=EmbeddingProvider.LOCAL, alias="EMBEDDING_PROVIDER")
+    embedding_model: str = Field(default="text-embedding-model", alias="EMBEDDING_MODEL")
+    embedding_dim: int = Field(default=256, alias="EMBEDDING_DIM")  # local embedder only
+    vector_similarity_threshold: float = Field(
+        default=0.5, alias="VECTOR_SIMILARITY_THRESHOLD")
 
     # --- Neo4J -------------------------------------------------------------
     neo4j_uri: str = Field(default="", alias="NEO4J_URI")
@@ -114,6 +130,12 @@ class Settings(BaseSettings):
 
     def has_llm(self) -> bool:
         return self.effective_llm_provider() != LLMProvider.MOCK
+
+    def effective_embedding_provider(self) -> EmbeddingProvider:
+        """Resolve the embedding provider, downgrading to local if unusable."""
+        if self.embedding_provider == EmbeddingProvider.LMSTUDIO and not self.lmstudio_base_url:
+            return EmbeddingProvider.LOCAL
+        return self.embedding_provider
 
     def has_neo4j(self) -> bool:
         return bool(self.neo4j_uri)

@@ -23,7 +23,7 @@ them.
        ▼
   data/extracted/*.json ──► load_to_neo4j ──► Neo4J graph
        │                       (constraints + nodes + relationships)
-       │  generate_candidates  (LLM or shared-element heuristic)
+       │  generate_candidates  (LLM / shared-element heuristic / vector similarity)
        ▼
   review_queue.jsonl  ──►  human review (Streamlit / CLI)
        │  apply_feedback
@@ -74,7 +74,8 @@ sample_notes/                              # demo input notes
 | `validate_profile.py` | Validate an extracted JSON file |
 | `load_to_neo4j.py` | Constraints, node upserts, relationships (or dry-run Cypher) |
 | `query_graph.py` | Read helpers (offline-aware) |
-| `generate_candidates.py` | Propose connections (LLM or heuristic) |
+| `embeddings.py` | Text embeddings (local or LM Studio) + cosine similarity |
+| `generate_candidates.py` | Propose connections (LLM, heuristic, or vector) |
 | `review_queue.py` | JSONL-backed candidate queue |
 | `apply_feedback.py` | Record approve / reject / correct decisions |
 | `promote_matches.py` | Turn approved candidates into graph edges |
@@ -115,6 +116,8 @@ python -m src.load_to_neo4j --setup
 
 # 4. Generate candidate connections (shared themes/motifs/patterns)
 python -m src.generate_candidates
+#   add --vector to also propose embedding-based SIMILAR_TO links:
+#   python -m src.generate_candidates --vector
 
 # 5. Inspect the review queue
 python -m src.review_queue
@@ -143,8 +146,9 @@ generation, the review queue, feedback handling, and candidate generation.
 
 - **Phase 1 (this repo):** schemas, extraction, graph load, candidate
   generation, review queue, feedback, promotion; Streamlit UI; offline-first.
-- **Phase 2:** richer Neo4J modeling, embeddings + vector search for candidate
-  generation, better prompts, evaluation on feedback data.
+- **Phase 2 (in progress):** embeddings + vector search for candidate
+  generation ✅; next: richer Neo4J modeling (vector index), better prompts,
+  and evaluation on the collected feedback data.
 - **Phase 3:** FastAPI service, background jobs, batch ingestion.
 - **Phase 4:** autonomous suggestions — the system asks targeted questions,
   learns from feedback, and promotes high-confidence patterns with oversight.

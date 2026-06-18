@@ -1,13 +1,16 @@
 """Generate candidate connections between movies for human review.
 
-Two strategies:
+Three strategies:
 
 * **LLM** (when configured) — prompts the model with two movie summaries and
   asks for proposed connections.
 * **Heuristic** (always available) — finds shared themes/tropes/motifs between
   every pair of movies and proposes a connection scored by overlap.
+* **Vector** (optional) — embeds each movie and proposes ``SIMILAR_TO`` links
+  for pairs whose embeddings are close, catching relatedness that doesn't share
+  identical labels. Works offline via the local embedder.
 
-Both produce :class:`CandidateMatch` objects that land in the review queue.
+All produce :class:`CandidateMatch` objects that land in the review queue.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from itertools import combinations
 
 from . import review_queue
 from .config import Settings, get_settings
+from .embeddings import cosine_similarity, get_embedder
 from .llm_client import complete_json, get_llm_client
 from .schemas import CandidateMatch, MatchType, MovieProfile, NodeRef
 
@@ -75,6 +79,42 @@ def _summarize(p: MovieProfile) -> str:
     )
 
 
+def _embedding_text(p: MovieProfile) -> str:
+    """Representative text used to embed a movie for similarity search."""
+    parts = [
+        p.title or p.name, p.logline, p.synopsis,
+        " ".join(t.name for t in p.themes),
+        " ".join(t.name for t in p.tropes),
+        " ".join(t.name for t in p.motifs),
+        " ".join(t.name for t in p.patterns),
+    ]
+    return "\n".join(part for part in parts if part)
+
+
+def vector_candidates(profiles: list[MovieProfile], settings: Settings) -> list[CandidateMatch]:
+    """Propose SIMILAR_TO links for movie pairs with close embeddings."""
+    if len(profiles) < 2:
+        return []
+    embedder = get_embedder(settings)
+    vectors = embedder.embed([_embedding_text(p) for p in profiles])
+    threshold = settings.vector_similarity_threshold
+
+    out: list[CandidateMatch] = []
+    for (a, va), (b, vb) in combinations(zip(profiles, vectors), 2):
+        score = cosine_similarity(va, vb)
+        if score < threshold:
+            continue
+        out.append(CandidateMatch(
+            match_type=MatchType.MOVIE_MOVIE,
+            source_ref=_movie_ref(a),
+            target_ref=_movie_ref(b),
+            relationship="SIMILAR_TO",
+            rationale=f"Embedding similarity {score:.2f} (>= {threshold}) via {embedder.name}.",
+            confidence=round(min(score, 1.0), 2),
+        ))
+    return out
+
+
 def llm_candidates(a: MovieProfile, b: MovieProfile, settings: Settings) -> list[CandidateMatch]:
     client = get_llm_client(settings)
     template = (settings.prompts_dir / "candidate_match_prompt.md").read_text(encoding="utf-8")
@@ -90,8 +130,13 @@ def llm_candidates(a: MovieProfile, b: MovieProfile, settings: Settings) -> list
     return out
 
 
-def generate_candidates(settings: Settings | None = None, use_llm: bool | None = None) -> list[CandidateMatch]:
-    """Generate candidates across all extracted movie pairs and enqueue them."""
+def generate_candidates(settings: Settings | None = None, use_llm: bool | None = None,
+                        include_vector: bool = False) -> list[CandidateMatch]:
+    """Generate candidates across all extracted movie pairs and enqueue them.
+
+    The LLM/heuristic strategy proposes shared-element links; set
+    ``include_vector`` to also add embedding-based ``SIMILAR_TO`` candidates.
+    """
     settings = settings or get_settings()
     use_llm = settings.has_llm() if use_llm is None else use_llm
     profiles = _load_profiles(settings)
@@ -106,11 +151,24 @@ def generate_candidates(settings: Settings | None = None, use_llm: bool | None =
             pair = heuristic_candidates(a, b)
         candidates.extend(pair)
 
-    added = review_queue.add_candidates(candidates, settings)
     strategy = "LLM" if use_llm else "heuristic"
+    if include_vector:
+        vector = vector_candidates(profiles, settings)
+        candidates.extend(vector)
+        strategy += f"+vector ({len(vector)})"
+
+    added = review_queue.add_candidates(candidates, settings)
     print(f"Generated {len(candidates)} candidate(s) via {strategy}; {added} new added to the queue.")
     return candidates
 
 
+def main(argv: list[str] | None = None) -> int:
+    import sys
+
+    argv = argv if argv is not None else sys.argv[1:]
+    generate_candidates(include_vector="--vector" in argv)
+    return 0
+
+
 if __name__ == "__main__":
-    generate_candidates()
+    raise SystemExit(main())

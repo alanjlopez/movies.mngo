@@ -92,9 +92,13 @@ def tab_ingest() -> None:
 
 def tab_review() -> None:
     st.header("Review candidate connections")
-    if st.button("Generate candidates"):
+    col_gen, col_vec = st.columns([1, 2])
+    include_vector = col_vec.checkbox(
+        "Include vector similarity (SIMILAR_TO)", value=True,
+        help="Also propose links from embedding similarity, not just shared labels.")
+    if col_gen.button("Generate candidates"):
         with st.spinner("Generating…"):
-            generate_candidates(settings)
+            generate_candidates(settings, include_vector=include_vector)
         st.rerun()
 
     pending = review_queue.list_pending(settings)
